@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduTrans – Pantoja</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    /* ── Reset & Variables ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --navy:       #0a1628;
+      --navy-mid:   #122040;
+      --navy-light: #1a3060;
+      --blue:       #1d4ed8;
+      --blue-l:     #3b82f6;
+      --accent:     #38bdf8;
+      --white:      #ffffff;
+      --g100:       #f0f4ff;
+      --g200:       #dde6f5;
+      --g400:       #94a3b8;
+      --g600:       #475569;
+      --ok:         #22c55e;
+      --err:        #ef4444;
+      --r:          14px;
+      --rs:         8px;
+      --sh:         0 4px 24px rgba(10,22,40,.18);
+      --shL:        0 8px 40px rgba(10,22,40,.28);
+      --tr:         .22s cubic-bezier(.4,0,.2,1);
+      --fD:         'Syne', sans-serif;
+      --fB:         'DM Sans', sans-serif;
+    }
+    html, body { height: 100%; font-family: var(--fB); background: var(--white); color: var(--navy); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--g100); }
+    ::-webkit-scrollbar-thumb { background: var(--blue-l); border-radius: 10px; }
+
+    /* ── Animations ── */
+    @keyframes fadeUp  { from { opacity:0; transform:translateY(22px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes fadeIn  { from { opacity:0; } to { opacity:1; } }
+    @keyframes pulse   { 0%,100% { opacity:1; } 50% { opacity:.45; } }
+    @keyframes spin    { to { transform:rotate(360deg); } }
+    @keyframes slidIn  { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:translateX(0); } }
+
+    .fu  { animation: fadeUp .45s ease both; }
+    .fu1 { animation: fadeUp .45s .10s ease both; }
+    .fu2 { animation: fadeUp .45s .20s ease both; }
+    .fu3 { animation: fadeUp .45s .30s ease both; }
+    .fu4 { animation: fadeUp .45s .40s ease both; }
+
+    /* ── Utility ── */
+    .btn {
+      display:inline-flex; align-items:center; gap:8px;
+      font-family:var(--fD); font-weight:700; font-size:.92rem;
+      padding:12px 26px; border-radius:var(--rs); border:none;
+      cursor:pointer; transition:var(--tr); white-space:nowrap; letter-spacing:.02em;
+    }
+    .btn-primary { background:var(--blue); color:#fff; }
+    .btn-primary:hover { background:var(--blue-l); transform:translateY(-1px); box-shadow:0 6px 20px rgba(29,78,216,.35); }
+    .btn-outline { background:transparent; color:var(--navy); border:2px solid var(--navy); }
+    .btn-outline:hover { background:var(--navy); color:#fff; }
+    .btn-ghost  { background:rgba(255,255,255,.08); color:#fff; border:1px solid rgba(255,255,255,.15); }
+    .btn-ghost:hover { background:rgba(255,255,255,.16); }
+    .btn-danger { background:var(--err); color:#fff; }
+    .btn-danger:hover { background:#dc2626; }
+    .btn-full { width:100%; justify-content:center; }
+    .btn-sm   { padding:8px 18px; font-size:.82rem; }
+
+    /* ── Inputs ── */
+    .ig { display:flex; flex-direction:column; gap:5px; }
+    .ig label { font-size:.78rem; font-weight:700; color:var(--g600); text-transform:uppercase; letter-spacing:.07em; }
+    .ig input, .ig select {
+      padding:11px 15px; border-radius:var(--rs);
+      border:1.5px solid var(--g200); background:var(--g100);
+      font-family:var(--fB); font-size:.93rem; color:var(--navy);
+      transition:var(--tr); outline:none;
+    }
+    .ig input:focus, .ig select:focus { border-color:var(--blue); background:#fff; box-shadow:0 0 0 3px rgba(29,78,216,.1); }
+
+    /* ── Cards ── */
+    .card { background:#fff; border-radius:var(--r); box-shadow:var(--sh); padding:26px; }
+
+    /* ── Alerts ── */
+    .err-msg { color:var(--err); font-size:.84rem; background:#fef2f2; padding:10px 14px; border-radius:var(--rs); border-left:3px solid var(--err); }
+    .ok-msg  { color:#15803d; font-size:.84rem; background:#f0fdf4; padding:10px 14px; border-radius:var(--rs); border-left:3px solid var(--ok); }
+
+    /* ════════════════════════════════════════
+       SCREENS – visibility controller
+    ════════════════════════════════════════ */
+    .screen { display:none; }
+    .screen.active { display:block; }
+
+    /* ════════════════════════════════════════
+       NAVBAR
+    ════════════════════════════════════════ */
+    .navbar {
+      position:fixed; top:0; left:0; right:0; z-index:200;
+      background:rgba(10,22,40,.97); backdrop-filter:blur(14px);
+      height:64px; display:flex; align-items:center;
+      padding:0 24px; gap:12px;
+      border-bottom:1px solid rgba(255,255,255,.07);
+    }
+    .nav-logo { font-family:var(--fD); font-weight:800; font-size:1.28rem; color:#fff; flex:1; text-decoration:none; }
+    .nav-logo span { color:var(--accent); }
+    .nav-links { display:flex; gap:2px; }
+    .nav-link {
+      font-family:var(--fB); font-size:.86rem; font-weight:500;
+      color:var(--g400); background:none; border:none; cursor:pointer;
+      padding:6px 13px; border-radius:6px; transition:var(--tr);
+    }
+    .nav-link:hover, .nav-link.active { color:#fff; background:rgba(255,255,255,.08); }
+    @media(max-width:640px) { .nav-links { display:none; } }
+
+    /* ════════════════════════════════════════
+       LANDING – HERO
+    ════════════════════════════════════════ */
+    .hero {
+      min-height:100vh; background:var(--navy);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      text-align:center; padding:100px 24px 70px; position:relative; overflow:hidden;
+    }
+    .hero-bg {
+      position:absolute; inset:0; pointer-events:none;
+      background:
+        radial-gradient(ellipse 80% 55% at 50% 40%, rgba(29,78,216,.24) 0%, transparent 70%),
+        radial-gradient(ellipse 45% 45% at 80% 80%, rgba(56,189,248,.1) 0%, transparent 60%);
+    }
+    .hero-grid {
+      position:absolute; inset:0; pointer-events:none; opacity:.055;
+      background-image:
+        linear-gradient(var(--g200) 1px, transparent 1px),
+        linear-gradient(90deg, var(--g200) 1px, transparent 1px);
+      background-size:42px 42px;
+    }
+    .hero-badge {
+      position:relative; margin-bottom:22px;
+      display:inline-flex; align-items:center; gap:8px;
+      background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.13);
+      padding:6px 18px; border-radius:20px;
+      font-size:.8rem; color:var(--accent); font-weight:700;
+    }
+    .hero-badge::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--accent); animation:pulse 1.8s infinite; }
+    .hero h1 {
+      position:relative; font-family:var(--fD); font-weight:800;
+      font-size:clamp(2.2rem,5.5vw,3.8rem); color:#fff; line-height:1.1; max-width:680px;
+    }
+    .hero h1 span { color:var(--accent); }
+    .hero p { position:relative; color:var(--g400); font-size:1.05rem; max-width:470px; line-height:1.75; margin:18px 0 34px; }
+    .hero-actions { position:relative; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+    .hero-stats {
+      position:relative; display:flex; gap:36px; margin-top:60px;
+      flex-wrap:wrap; justify-content:center;
+    }
+    .hero-stat-n { font-family:var(--fD); font-size:1.75rem; font-weight:800; color:#fff; }
+    .hero-stat-l { font-size:.75rem; color:var(--g400); margin-top:2px; }
+
+    /* ════════════════════════════════════════
+       SECTIONS
+    ════════════════════════════════════════ */
+    .section { padding:80px 24px; }
+    .sec-inner { max-width:1100px; margin:0 auto; }
+    .sec-label { font-size:.76rem; font-weight:700; color:var(--blue); text-transform:uppercase; letter-spacing:.13em; margin-bottom:10px; }
+    .sec-title { font-family:var(--fD); font-size:clamp(1.7rem,3.8vw,2.5rem); font-weight:800; color:var(--navy); line-height:1.15; }
+    .sec-title span { color:var(--blue); }
+    .sec-sub { color:var(--g600); font-size:.97rem; line-height:1.72; margin-top:10px; max-width:540px; }
+    .sec-head { margin-bottom:50px; }
+
+    /* ── Services ── */
+    .svc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(235px,1fr)); gap:18px; }
+    .svc-card {
+      background:#fff; border-radius:var(--r); padding:26px;
+      border:1.5px solid var(--g200); transition:var(--tr); position:relative; overflow:hidden;
+    }
+    .svc-card::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:3px;
+      background:linear-gradient(90deg,var(--blue),var(--accent));
+      transform:scaleX(0); transform-origin:left; transition:var(--tr);
+    }
+    .svc-card:hover { transform:translateY(-4px); box-shadow:var(--shL); border-color:var(--blue-l); }
+    .svc-card:hover::before { transform:scaleX(1); }
+    .svc-icon {
+      width:50px; height:50px; border-radius:12px;
+      background:linear-gradient(135deg,var(--navy),var(--navy-light));
+      display:flex; align-items:center; justify-content:center;
+      font-size:1.4rem; margin-bottom:16px;
+    }
+    .svc-card h3 { font-family:var(--fD); font-weight:700; font-size:1rem; color:var(--navy); margin-bottom:7px; }
+    .svc-card p  { color:var(--g600); font-size:.875rem; line-height:1.65; }
+
+    /* ── How It Works ── */
+    .how-sec { background:var(--navy); }
+    .how-sec .sec-title { color:#fff; }
+    .how-sec .sec-sub   { color:var(--g400); }
+    .how-sec .sec-label { color:var(--accent); }
+    .steps-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:0; position:relative; }
+    .steps-grid::before {
+      content:''; position:absolute; top:28px; left:10%; right:10%; height:2px;
+      background:linear-gradient(90deg,var(--blue),var(--accent)); opacity:.28;
+    }
+    .step { text-align:center; padding:26px 18px; position:relative; }
+    .step-num {
+      width:56px; height:56px; border-radius:50%;
+      background:linear-gradient(135deg,var(--blue),var(--accent));
+      display:flex; align-items:center; justify-content:center;
+      font-family:var(--fD); font-weight:800; font-size:1.25rem;
+      color:#fff; margin:0 auto 16px; position:relative; z-index:1;
+      box-shadow:0 0 0 6px rgba(29,78,216,.2);
+    }
+    .step h4 { font-family:var(--fD); font-weight:700; color:#fff; margin-bottom:7px; }
+    .step p  { color:var(--g400); font-size:.86rem; line-height:1.65; }
+    .cta-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:52px; }
+    .cta-card {
+      background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1);
+      border-radius:var(--r); padding:28px; text-align:center;
+    }
+    .cta-card .ico { font-size:2.4rem; margin-bottom:12px; }
+    .cta-card h3 { font-family:var(--fD); color:#fff; font-weight:700; margin-bottom:8px; }
+    .cta-card p  { color:var(--g400); font-size:.86rem; line-height:1.65; margin-bottom:18px; }
+    @media(max-width:520px) { .cta-grid { grid-template-columns:1fr; } .steps-grid::before { display:none; } }
+
+    /* ── Testimonials ── */
+    .test-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:18px; }
+    .test-card {
+      background:var(--g100); border-radius:var(--r); padding:26px;
+      border:1.5px solid var(--g200); transition:var(--tr);
+    }
+    .test-card:hover { transform:translateY(-2px); box-shadow:var(--sh); }
+    .test-stars { color:#f59e0b; font-size:.95rem; letter-spacing:2px; margin-bottom:12px; }
+    .test-txt   { color:var(--navy); font-size:.93rem; line-height:1.72; font-style:italic; margin-bottom:16px; }
+    .test-auth  { display:flex; align-items:center; gap:11px; }
+    .test-av    {
+      width:40px; height:40px; border-radius:50%; flex-shrink:0;
+      background:linear-gradient(135deg,var(--navy),var(--blue-l));
+      display:flex; align-items:center; justify-content:center;
+      font-weight:700; color:#fff; font-size:.88rem;
+    }
+    .test-name { font-weight:600; font-size:.88rem; color:var(--navy); }
+    .test-role { font-size:.78rem; color:var(--g600); }
+
+    /* ── Tracking / Map ── */
+    .track-sec { background:var(--g100); }
+    .map-wrap {
+      border-radius:var(--r); overflow:hidden;
+      box-shadow:var(--shL); border:2px solid var(--g200); height:460px;
+    }
+    #map-landing, #map-padre, #map-conductor { height:100%; width:100%; }
+    .track-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; margin-top:20px; }
+    .track-stat { background:#fff; border-radius:var(--rs); padding:16px; border:1.5px solid var(--g200); text-align:center; }
+    .track-stat .tn { font-family:var(--fD); font-size:1.7rem; font-weight:800; color:var(--navy); }
+    .track-stat .tl { font-size:.77rem; color:var(--g600); margin-top:3px; }
+    .legend { display:flex; gap:18px; flex-wrap:wrap; margin-bottom:18px; }
+    .legend-item { display:flex; align-items:center; gap:7px; font-size:.8rem; color:var(--g600); }
+    .legend-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+
+    /* ── Footer ── */
+    footer { background:var(--navy); color:var(--g400); text-align:center; padding:26px 20px; font-size:.83rem; }
+    footer strong { color:#fff; }
+
+    /* ════════════════════════════════════════
+       AUTH PAGE
+    ════════════════════════════════════════ */
+    .auth-page {
+      min-height:100vh; background:var(--navy);
+      display:flex; align-items:center; justify-content:center;
+      padding:80px 20px 40px; position:relative; overflow:hidden;
+    }
+    .auth-bg {
+      position:absolute; inset:0; pointer-events:none;
+      background:
+        radial-gradient(ellipse 70% 50% at 30% 50%, rgba(29,78,216,.2) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 55% at 80% 30%, rgba(56,189,248,.1) 0%, transparent 60%);
+    }
+    .auth-card {
+      background:#fff; border-radius:20px; width:100%; max-width:454px;
+      padding:38px 34px; position:relative; box-shadow:var(--shL);
+      animation:fadeUp .4s ease both;
+    }
+    .auth-logo { font-family:var(--fD); font-weight:800; font-size:1.55rem; color:var(--navy); margin-bottom:5px; }
+    .auth-logo span { color:var(--blue); }
+    .auth-sub  { color:var(--g600); font-size:.88rem; margin-bottom:24px; }
+    .auth-form { display:flex; flex-direction:column; gap:15px; }
+    .role-toggle { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:6px; }
+    .role-btn {
+      padding:10px; border-radius:var(--rs); border:1.5px solid var(--g200);
+      background:var(--g100); cursor:pointer; font-family:var(--fD);
+      font-weight:700; font-size:.86rem; color:var(--g600); transition:var(--tr);
+      display:flex; align-items:center; justify-content:center; gap:6px;
+    }
+    .role-btn.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+    .auth-switch { text-align:center; margin-top:16px; font-size:.86rem; color:var(--g600); }
+    .auth-switch button { color:var(--blue); background:none; border:none; cursor:pointer; font-weight:600; font-family:var(--fB); }
+    .auth-switch button:hover { text-decoration:underline; }
+    .auth-back { display:block; text-align:center; margin-top:14px; background:none; border:none; cursor:pointer; color:var(--g400); font-size:.8rem; font-family:var(--fB); }
+    .auth-back:hover { color:var(--navy); }
+
+    /* Photo upload */
+    .photo-area {
+      border:2px dashed var(--g200); border-radius:var(--rs);
+      padding:18px; text-align:center; cursor:pointer; transition:var(--tr);
+      background:var(--g100); position:relative; overflow:hidden;
+    }
+    .photo-area:hover { border-color:var(--blue); background:rgba(29,78,216,.03); }
+    .photo-area input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+    .photo-area .up-ico { font-size:1.9rem; margin-bottom:6px; }
+    .photo-area p { font-size:.82rem; color:var(--g600); margin:0; }
+    .photo-area p strong { color:var(--navy); display:block; font-size:.88rem; margin-bottom:3px; }
+    .photo-prev { width:100%; max-height:150px; object-fit:cover; border-radius:var(--rs); margin-top:8px; display:none; }
+
+    /* ════════════════════════════════════════
+       DASHBOARD SHARED
+    ════════════════════════════════════════ */
+    .dash-wrap { min-height:100vh; background:var(--g100); padding-top:64px; padding-bottom:80px; }
+    .dash-topbar {
+      position:fixed; top:0; left:0; right:0; z-index:200;
+      height:64px; display:flex; align-items:center; padding:0 20px; gap:12px;
+    }
+    .dash-topbar-logo { font-family:var(--fD); font-weight:800; font-size:1.18rem; color:#fff; flex:1; }
+    .dash-topbar-logo span { color:var(--accent); }
+    .dash-topbar-badge {
+      font-size:.68rem; background:var(--blue); padding:2px 9px;
+      border-radius:10px; margin-left:8px; font-weight:700;
+    }
+    .dash-header { padding:26px 22px; color:#fff; }
+    .dash-header h2 { font-family:var(--fD); font-size:1.35rem; font-weight:800; }
+    .dash-header p  { color:var(--g400); font-size:.86rem; margin-top:3px; }
+    .dash-body { max-width:880px; margin:0 auto; padding:24px 18px; }
+
+    .dash-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; margin-bottom:24px; }
+    .dash-stat {
+      background:#fff; border-radius:var(--r); padding:20px;
+      border:1.5px solid var(--g200); display:flex; align-items:center; gap:13px;
+    }
+    .stat-ico { width:46px; height:46px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0; }
+    .stat-ico.blue  { background:rgba(29,78,216,.1); }
+    .stat-ico.green { background:rgba(34,197,94,.1); }
+    .stat-ico.amber { background:rgba(245,158,11,.1); }
+    .dash-stat h3 { font-family:var(--fD); font-size:1.35rem; font-weight:800; color:var(--navy); }
+    .dash-stat p  { font-size:.76rem; color:var(--g600); }
+
+    .sec-card { background:#fff; border-radius:var(--r); padding:22px; border:1.5px solid var(--g200); margin-bottom:18px; }
+    .sec-card h3 { font-family:var(--fD); font-size:.97rem; font-weight:700; color:var(--navy); margin-bottom:14px; display:flex; align-items:center; gap:8px; }
+
+    /* Stops */
+    .stop-list { display:flex; flex-direction:column; gap:9px; }
+    .stop-item {
+      display:flex; align-items:center; gap:11px; padding:11px;
+      border-radius:var(--rs); border:1px solid var(--g200); background:var(--g100);
+    }
+    .stop-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+    .stop-dot.passed   { background:var(--ok); }
+    .stop-dot.current  { background:var(--blue); animation:pulse 1.2s infinite; }
+    .stop-dot.upcoming { background:var(--g200); }
+    .stop-name  { font-size:.88rem; font-weight:500; color:var(--navy); }
+    .stop-time  { font-size:.76rem; color:var(--g400); margin-left:auto; }
+
+    /* Alert */
+    .alert-bar {
+      background:rgba(29,78,216,.07); border:1.5px solid rgba(29,78,216,.18);
+      border-radius:var(--rs); padding:13px 16px; font-size:.87rem; color:var(--navy-light);
+      display:flex; align-items:center; gap:10px; margin-bottom:18px;
+    }
+
+    /* Students */
+    .stu-list  { display:flex; flex-direction:column; gap:9px; }
+    .stu-item  {
+      display:flex; align-items:center; gap:11px; padding:13px;
+      border-radius:var(--rs); border:1px solid var(--g200); background:#fff;
+    }
+    .stu-av {
+      width:37px; height:37px; border-radius:50%; flex-shrink:0;
+      background:linear-gradient(135deg,var(--navy),var(--blue-l));
+      display:flex; align-items:center; justify-content:center;
+      font-weight:700; color:#fff; font-size:.82rem;
+    }
+    .stu-name { font-weight:600; font-size:.88rem; color:var(--navy); }
+    .stu-stop { font-size:.76rem; color:var(--g600); }
+    .stu-badge {
+      margin-left:auto; padding:3px 10px; border-radius:12px; font-size:.73rem; font-weight:700;
+    }
+    .stu-badge.on  { background:rgba(34,197,94,.1); color:#15803d; }
+    .stu-badge.off { background:rgba(245,158,11,.1); color:#92400e; }
+
+    /* Toggle switch */
+    .route-tog {
+      display:flex; align-items:center; justify-content:space-between;
+      background:#fff; border-radius:var(--r); padding:18px 20px;
+      border:1.5px solid var(--g200); margin-bottom:18px;
+    }
+    .route-tog h4 { font-family:var(--fD); font-weight:700; color:var(--navy); }
+    .route-tog p  { font-size:.82rem; color:var(--g600); margin-top:2px; }
+    .tog-sw {
+      width:50px; height:27px; border-radius:14px; position:relative;
+      cursor:pointer; transition:var(--tr); border:none; outline:none; flex-shrink:0;
+    }
+    .tog-sw.on  { background:var(--ok); }
+    .tog-sw.off { background:var(--g200); }
+    .tog-kn {
+      position:absolute; top:3px; width:21px; height:21px;
+      border-radius:50%; background:#fff; transition:var(--tr);
+      box-shadow:0 1px 4px rgba(0,0,0,.22);
+    }
+    .tog-sw.on  .tog-kn { left:26px; }
+    .tog-sw.off .tog-kn { left:3px; }
+
+    /* Map dash */
+    .map-dash { height:320px; border-radius:var(--r); overflow:hidden; border:1.5px solid var(--g200); margin-bottom:18px; }
+
+    /* Profile row */
+    .prof-row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid var(--g200); }
+    .prof-row:last-child { border-bottom:none; }
+    .prof-k { font-size:.83rem; color:var(--g600); font-weight:600; }
+    .prof-v { font-size:.9rem; color:var(--navy); }
+
+    /* Bottom nav */
+    .bot-nav {
+      position:fixed; bottom:0; left:0; right:0; z-index:200;
+      background:#fff; border-top:1px solid var(--g200);
+      display:flex; padding:7px 0 4px; box-shadow:0 -4px 18px rgba(0,0,0,.07);
+    }
+    .bot-btn {
+      flex:1; display:flex; flex-direction:column; align-items:center; gap:2px;
+      background:none; border:none; cursor:pointer; padding:4px 0; transition:var(--tr);
+      font-family:var(--fB);
+    }
+    .bot-btn svg { color:var(--g400); transition:var(--tr); }
+    .bot-btn span { font-size:.66rem; color:var(--g400); font-weight:500; transition:var(--tr); }
+    .bot-btn.active svg  { color:var(--blue); filter:drop-shadow(0 0 4px rgba(29,78,216,.4)); }
+    .bot-btn.active span { color:var(--blue); }
+
+    /* Profile image preview */
+    .img-preview { width:100%; border-radius:var(--rs); max-height:170px; object-fit:cover; margin-top:10px; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════
+     SCREEN 1 — LANDING
+══════════════════════════════════════════════════ -->
+<div id="screen-landing" class="screen active">
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <span class="nav-logo">Edu<span>Trans</span></span>
+    <div class="nav-links">
+      <button class="nav-link active" onclick="scrollSec('hero')">Inicio</button>
+      <button class="nav-link" onclick="scrollSec('servicios')">Servicios</button>
+      <button class="nav-link" onclick="scrollSec('como')">Cómo funciona</button>
+      <button class="nav-link" onclick="scrollSec('testimonios')">Testimonios</button>
+      <button class="nav-link" onclick="scrollSec('rastreo')">Rastreo</button>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="showScreen('screen-auth')">Ingresar</button>
+  </nav>
+
+  <!-- HERO -->
+  <section id="hero" class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-grid"></div>
+    <div class="hero-badge fu">🚌 Exclusivo para Pantoja, Santo Domingo Oeste</div>
+    <h1 class="fu1">El transporte escolar<br>más <span>seguro</span> de Pantoja</h1>
+    <p class="fu2">EduTrans conecta padres y conductores en tiempo real. Sigue la ruta del bus y sabe exactamente dónde está tu hijo en cada momento.</p>
+    <div class="hero-actions fu3">
+      <button class="btn btn-primary" style="font-size:1rem;padding:14px 32px" onclick="showScreen('screen-auth')">Comenzar ahora →</button>
+      <button class="btn btn-ghost" onclick="scrollSec('como')">Cómo funciona</button>
+    </div>
+    <div class="hero-stats fu4">
+      <div style="text-align:center"><div class="hero-stat-n">100+</div><div class="hero-stat-l">Familias en Pantoja</div></div>
+      <div style="text-align:center"><div class="hero-stat-n">5</div><div class="hero-stat-l">Buses activos</div></div>
+      <div style="text-align:center"><div class="hero-stat-n">98%</div><div class="hero-stat-l">Puntualidad</div></div>
+      <div style="text-align:center"><div class="hero-stat-n">24/7</div><div class="hero-stat-l">Monitoreo</div></div>
+    </div>
+  </section>
+
+  <!-- SERVICIOS -->
+  <section id="servicios" class="section">
+    <div class="sec-inner">
+      <div class="sec-head">
+        <div class="sec-label">Nuestros servicios</div>
+        <h2 class="sec-title">Todo lo que necesitas para <span>transportar</span> con seguridad</h2>
+        <p class="sec-sub">EduTrans ofrece una plataforma completa de monitoreo y gestión del transporte escolar en Pantoja.</p>
+      </div>
+      <div class="svc-grid">
+        <div class="svc-card"><div class="svc-icon">📍</div><h3>Rastreo en tiempo real</h3><p>Sigue la ubicación exacta del bus en el mapa de Pantoja, actualizado en tiempo real para mayor tranquilidad.</p></div>
+        <div class="svc-card"><div class="svc-icon">🔔</div><h3>Notificaciones al instante</h3><p>Recibe alertas cuando el bus esté cerca de la parada de tu hijo y cuando llegue a la escuela.</p></div>
+        <div class="svc-card"><div class="svc-icon">🗺️</div><h3>Mapa de Pantoja</h3><p>Visualiza la ruta completa del bus en el mapa real de Pantoja con todas las paradas marcadas.</p></div>
+        <div class="svc-card"><div class="svc-icon">🚌</div><h3>Gestión de conductores</h3><p>Los conductores registran el bus, suben fotos del vehículo y la matrícula, y gestionan su ruta diaria.</p></div>
+        <div class="svc-card"><div class="svc-icon">👨‍👧</div><h3>Panel para padres</h3><p>Panel personalizado con ubicación en vivo del bus, ETA y estado de cada estudiante a bordo.</p></div>
+        <div class="svc-card"><div class="svc-icon">🔒</div><h3>Seguridad verificada</h3><p>Cada conductor debe registrar bus y matrícula. Solo conductores verificados operan en EduTrans.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CÓMO FUNCIONA -->
+  <section id="como" class="section how-sec">
+    <div class="sec-inner">
+      <div class="sec-head">
+        <div class="sec-label">¿Cómo funciona?</div>
+        <h2 class="sec-title">Simple, rápido y <span style="color:var(--accent)">efectivo</span></h2>
+        <p class="sec-sub">En 4 pasos sencillos tus hijos estarán más seguros que nunca.</p>
+      </div>
+      <div class="steps-grid">
+        <div class="step"><div class="step-num">1</div><h4>Regístrate</h4><p>Crea tu cuenta como padre o conductor en menos de 2 minutos.</p></div>
+        <div class="step"><div class="step-num">2</div><h4>Conecta a tu hijo</h4><p>El padre agrega el nombre del estudiante y su parada habitual.</p></div>
+        <div class="step"><div class="step-num">3</div><h4>El bus inicia ruta</h4><p>El conductor activa la ruta y su ubicación es visible en tiempo real.</p></div>
+        <div class="step"><div class="step-num">4</div><h4>Monitorea desde casa</h4><p>El padre sigue el recorrido en el mapa y recibe el ETA exacto.</p></div>
+      </div>
+      <div class="cta-grid">
+        <div class="cta-card">
+          <div class="ico">👨‍👧</div>
+          <h3>Soy padre/madre</h3>
+          <p>Registra a tu hijo y monitorea el bus en tiempo real desde tu teléfono.</p>
+          <button class="btn btn-primary btn-full" onclick="showScreen('screen-auth')">Registrarme como padre</button>
+        </div>
+        <div class="cta-card">
+          <div class="ico">🚌</div>
+          <h3>Soy conductor</h3>
+          <p>Regístrate, carga los datos de tu bus y comienza a brindar un servicio seguro.</p>
+          <button class="btn btn-primary btn-full" onclick="showScreen('screen-auth')">Registrarme como conductor</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TESTIMONIOS -->
+  <section id="testimonios" class="section">
+    <div class="sec-inner">
+      <div class="sec-head">
+        <div class="sec-label">Testimonios</div>
+        <h2 class="sec-title">Lo que dicen las <span>familias</span> de Pantoja</h2>
+        <p class="sec-sub">Padres y conductores de Pantoja ya confían en EduTrans para el transporte seguro de sus hijos.</p>
+      </div>
+      <div class="test-grid">
+        <div class="test-card">
+          <div class="test-stars">★★★★★</div>
+          <p class="test-txt">"Gracias a EduTrans sé exactamente dónde está el bus cuando va a recoger a mi hija. Antes me preocupaba muchísimo, ahora estoy tranquila."</p>
+          <div class="test-auth"><div class="test-av">MR</div><div><div class="test-name">María Rodríguez</div><div class="test-role">Madre · Pantoja</div></div></div>
+        </div>
+        <div class="test-card">
+          <div class="test-stars">★★★★★</div>
+          <p class="test-txt">"La app es muy fácil de usar. Como conductor me ayuda a llevar el control de los estudiantes en cada parada. Excelente herramienta."</p>
+          <div class="test-auth"><div class="test-av">JR</div><div><div class="test-name">José Ramírez</div><div class="test-role">Conductor · Pantoja</div></div></div>
+        </div>
+        <div class="test-card">
+          <div class="test-stars">★★★★★</div>
+          <p class="test-txt">"Lo mejor de EduTrans es el mapa en vivo. Puedo ver exactamente la ruta que toma el bus hasta la escuela. Recomendadísima."</p>
+          <div class="test-auth"><div class="test-av">CM</div><div><div class="test-name">Carlos Méndez</div><div class="test-role">Padre · Pantoja</div></div></div>
+        </div>
+        <div class="test-card">
+          <div class="test-stars">★★★★☆</div>
+          <p class="test-txt">"Mis hijos llegan seguros y yo puedo trabajar tranquila sabiendo que EduTrans me avisa cuando el bus pasa por nuestra parada."</p>
+          <div class="test-auth"><div class="test-av">AS</div><div><div class="test-name">Ana Suárez</div><div class="test-role">Madre · Pantoja</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RASTREO -->
+  <section id="rastreo" class="section track-sec">
+    <div class="sec-inner">
+      <div class="sec-head">
+        <div class="sec-label">Rastreo en vivo</div>
+        <h2 class="sec-title">Mapa de <span>Pantoja</span> en tiempo real</h2>
+        <p class="sec-sub">Observa la ruta actual del bus EduTrans en el mapa real de Pantoja con cada parada marcada.</p>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div>Parada pasada</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#38bdf8"></div>Posición del bus</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#94a3b8"></div>Pendiente</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#0a1628"></div>Destino</div>
+      </div>
+      <!-- Route selector controls -->
+      <div style="background:#fff;border:1.5px solid var(--g200);border-radius:var(--r);padding:16px 20px;margin-bottom:14px;display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+        <div style="font-family:var(--fD);font-weight:700;font-size:.92rem;color:var(--navy);white-space:nowrap">🗺️ Planifica tu ruta:</div>
+        <div id="route-info" style="flex:1;font-size:.83rem;line-height:1.5;color:var(--g600);min-width:200px">Haz <b>clic izquierdo</b> para fijar el punto de partida 🟢 y <b>clic derecho</b> para fijar el destino 🔴.</div>
+        <button class="btn btn-outline btn-sm" onclick="clearRouteSelection('map-landing')" style="white-space:nowrap">🗑️ Limpiar ruta</button>
+      </div>
+      <div class="map-wrap"><div id="map-landing"></div></div>
+      <div class="track-stats">
+        <div class="track-stat"><div class="tn" id="ls-status">🟢</div><div class="tl">Bus activo</div></div>
+        <div class="track-stat"><div class="tn" id="ls-speed">28</div><div class="tl">km/h</div></div>
+        <div class="track-stat"><div class="tn" id="ls-eta">22</div><div class="tl">min hasta escuela</div></div>
+        <div class="track-stat"><div class="tn" id="ls-stu">12</div><div class="tl">estudiantes a bordo</div></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <strong>EduTrans</strong> · Transporte escolar seguro en Pantoja, Santo Domingo Oeste<br>
+    <span style="display:block;margin-top:5px">© 2025 EduTrans · Todos los derechos reservados</span>
+  </footer>
+</div><!-- /screen-landing -->
+
+
+<!-- ══════════════════════════════════════════════════
+     SCREEN 2 — AUTH (Login / Register)
+══════════════════════════════════════════════════ -->
+<div id="screen-auth" class="screen">
+  <div class="auth-page">
+    <div class="auth-bg"></div>
+    <div class="auth-card">
+      <div class="auth-logo">Edu<span>Trans</span></div>
+      <p class="auth-sub" id="auth-subtitle">Bienvenido de vuelta · EduTrans Pantoja</p>
+
+      <!-- Role toggle (register only) -->
+      <div id="role-toggle" class="role-toggle" style="display:none;margin-bottom:18px">
+        <button class="role-btn active" id="rol-padre" onclick="setRol('padre')">👨‍👧 Padre/Madre</button>
+        <button class="role-btn" id="rol-conductor" onclick="setRol('conductor')">🚌 Conductor</button>
+      </div>
+
+      <div class="auth-form">
+        <!-- Nombre (register only) -->
+        <div class="ig" id="f-nombre" style="display:none">
+          <label>Nombre completo *</label>
+          <input id="inp-nombre" type="text" placeholder="Ej. María García" />
+        </div>
+
+        <!-- Email -->
+        <div class="ig">
+          <label>Correo electrónico *</label>
+          <input id="inp-email" type="email" placeholder="correo@ejemplo.com" />
+        </div>
+
+        <!-- Password -->
+        <div class="ig">
+          <label>Contraseña *</label>
+          <input id="inp-pass" type="password" placeholder="Mínimo 6 caracteres" />
+        </div>
+
+        <!-- Teléfono (register only) -->
+        <div class="ig" id="f-tel" style="display:none">
+          <label>Teléfono</label>
+          <input id="inp-tel" type="tel" placeholder="809-555-0000" />
+        </div>
+
+        <!-- Hijo (padre register only) -->
+        <div class="ig" id="f-hijo" style="display:none">
+          <label>Nombre del estudiante *</label>
+          <input id="inp-hijo" type="text" placeholder="Nombre del hijo/a" />
+        </div>
+
+        <!-- Conductor fields -->
+        <div id="f-conductor" style="display:none">
+
+          <!-- Sección: Datos del vehículo -->
+          <div style="background:var(--g100);border-radius:var(--rs);padding:12px 14px;margin-bottom:14px;border-left:3px solid var(--blue)">
+            <div style="font-family:var(--fD);font-weight:700;font-size:.82rem;color:var(--navy);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">🚌 Datos del vehículo</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:11px">
+              <div class="ig">
+                <label>Placa del bus *</label>
+                <input id="inp-placa" type="text" placeholder="Ej. A123456" style="text-transform:uppercase" />
+              </div>
+              <div class="ig">
+                <label>Año del vehículo *</label>
+                <input id="inp-anio" type="number" placeholder="Ej. 2018" min="1990" max="2025" />
+              </div>
+              <div class="ig">
+                <label>Marca / Modelo *</label>
+                <input id="inp-modelo" type="text" placeholder="Ej. Toyota Coaster" />
+              </div>
+              <div class="ig">
+                <label>Color del bus *</label>
+                <input id="inp-color" type="text" placeholder="Ej. Amarillo" />
+              </div>
+              <div class="ig">
+                <label>Capacidad (asientos) *</label>
+                <input id="inp-capacidad" type="number" placeholder="Ej. 25" min="5" max="60" />
+              </div>
+              <div class="ig">
+                <label>Tipo de combustible *</label>
+                <select id="inp-combustible">
+                  <option value="">Selecciona...</option>
+                  <option value="gasolina">Gasolina</option>
+                  <option value="diesel">Diesel</option>
+                  <option value="gnv">Gas Natural (GNV)</option>
+                  <option value="electrico">Eléctrico</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sección: Seguridad del vehículo -->
+          <div style="background:#fef9ec;border-radius:var(--rs);padding:12px 14px;margin-bottom:14px;border-left:3px solid #f59e0b">
+            <div style="font-family:var(--fD);font-weight:700;font-size:.82rem;color:var(--navy);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">🛡️ Seguridad</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:11px">
+              <div class="ig">
+                <label>Nº SOAT / Seguro *</label>
+                <input id="inp-soat" type="text" placeholder="Número de póliza" />
+              </div>
+              <div class="ig">
+                <label>Vencimiento seguro *</label>
+                <input id="inp-soat-exp" type="date" />
+              </div>
+              <div class="ig">
+                <label>Licencia conducción *</label>
+                <input id="inp-licencia" type="text" placeholder="Nº de licencia" />
+              </div>
+              <div class="ig">
+                <label>Categoría licencia *</label>
+                <select id="inp-lic-cat">
+                  <option value="">Selecciona...</option>
+                  <option value="B">B – Automóvil</option>
+                  <option value="C">C – Vehículo pesado</option>
+                  <option value="D">D – Transporte pasajeros</option>
+                  <option value="E">E – Autobús escolar</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:11px" class="ig">
+              <label>Número de emergencia (familiar / empresa) *</label>
+              <input id="inp-emerg" type="tel" placeholder="809-555-0000" />
+            </div>
+            <div style="margin-top:10px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.83rem;color:var(--navy)">
+                <input type="checkbox" id="chk-extintor" style="width:16px;height:16px;accent-color:var(--blue)" />
+                <span>El bus cuenta con extintor de incendios ✅</span>
+              </label>
+            </div>
+            <div style="margin-top:8px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.83rem;color:var(--navy)">
+                <input type="checkbox" id="chk-botiquin" style="width:16px;height:16px;accent-color:var(--blue)" />
+                <span>El bus cuenta con botiquín de primeros auxilios ✅</span>
+              </label>
+            </div>
+            <div style="margin-top:8px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:.83rem;color:var(--navy)">
+                <input type="checkbox" id="chk-cinturones" style="width:16px;height:16px;accent-color:var(--blue)" />
+                <span>Todos los asientos tienen cinturón de seguridad ✅</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Sección: Fotos -->
+          <div style="font-family:var(--fD);font-weight:700;font-size:.82rem;color:var(--navy);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">📷 Fotos requeridas</div>
+
+          <div class="ig" style="margin-bottom:14px">
+            <label>Foto del bus *</label>
+            <div class="photo-area" onclick="triggerFile('file-bus')">
+              <input type="file" id="file-bus" accept="image/*" onchange="previewPhoto(this,'prev-bus')" style="pointer-events:none" />
+              <div class="up-ico">🚌</div>
+              <p><strong>Foto exterior del bus</strong>Vista frontal o lateral</p>
+              <img id="prev-bus" class="photo-prev" />
+            </div>
+          </div>
+
+          <div class="ig" style="margin-bottom:14px">
+            <label>Foto de la matrícula *</label>
+            <div class="photo-area" onclick="triggerFile('file-mat')">
+              <input type="file" id="file-mat" accept="image/*" onchange="previewPhoto(this,'prev-mat')" style="pointer-events:none" />
+              <div class="up-ico">📋</div>
+              <p><strong>Matrícula del bus</strong>Debe ser legible</p>
+              <img id="prev-mat" class="photo-prev" />
+            </div>
+          </div>
+
+          <div class="ig">
+            <label>Foto de licencia de conducción *</label>
+            <div class="photo-area" onclick="triggerFile('file-lic')">
+              <input type="file" id="file-lic" accept="image/*" onchange="previewPhoto(this,'prev-lic')" style="pointer-events:none" />
+              <div class="up-ico">🪪</div>
+              <p><strong>Foto de la licencia</strong>Ambas caras si es posible</p>
+              <img id="prev-lic" class="photo-prev" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Messages -->
+        <div id="auth-err" class="err-msg" style="display:none"></div>
+        <div id="auth-ok"  class="ok-msg"  style="display:none"></div>
+
+        <button class="btn btn-primary btn-full" id="auth-submit-btn" onclick="authSubmit()" style="margin-top:4px">
+          Iniciar sesión
+        </button>
+      </div>
+
+      <div class="auth-switch">
+        <span id="auth-switch-txt">¿No tienes cuenta?</span>
+        <button onclick="toggleAuthMode()"> <span id="auth-switch-lnk">Regístrate aquí</span></button>
+      </div>
+      <button class="auth-back" onclick="showScreen('screen-landing')">← Volver al inicio</button>
+    </div>
+  </div>
+</div><!-- /screen-auth -->
+
+
+<!-- ══════════════════════════════════════════════════
+     SCREEN 3 — DASHBOARD PADRE
+══════════════════════════════════════════════════ -->
+<div id="screen-padre" class="screen">
+  <div class="dash-wrap">
+
+    <div class="dash-topbar" style="background:var(--navy)">
+      <div class="dash-topbar-logo">Edu<span>Trans</span></div>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Salir</button>
+    </div>
+
+    <div class="dash-header" style="background:var(--navy);margin-top:0">
+      <h2 id="p-greeting">Hola 👋</h2>
+      <p>Panel del padre · EduTrans Pantoja</p>
+    </div>
+
+    <!-- TAB CONTENT -->
+    <div class="dash-body">
+
+      <!-- TAB: Inicio -->
+      <div id="pt-inicio" class="p-tab">
+        <div class="alert-bar">🚌 El bus está en <strong style="margin:0 4px">Calle La Redención</strong> · ETA: <strong id="p-eta">22 min</strong></div>
+        <div class="dash-grid">
+          <div class="dash-stat"><div class="stat-ico blue">🕐</div><div><h3 id="p-eta2">22</h3><p>min ETA</p></div></div>
+          <div class="dash-stat"><div class="stat-ico green">✅</div><div><h3>2/6</h3><p>Paradas completadas</p></div></div>
+          <div class="dash-stat"><div class="stat-ico amber">👦</div><div><h3 id="p-nhijos">1</h3><p>Estudiante(s)</p></div></div>
+        </div>
+        <div class="sec-card">
+          <h3>👨‍👧 Mis estudiantes</h3>
+          <div id="p-hijos-list"></div>
+        </div>
+        <div class="sec-card">
+          <h3>📍 Ruta del bus hoy</h3>
+          <div class="stop-list">
+            <div class="stop-item"><div class="stop-dot passed"></div><span class="stop-name">Entrada Pantoja (Aut. Duarte)</span><span class="stop-time">6:45 AM</span></div>
+            <div class="stop-item"><div class="stop-dot passed"></div><span class="stop-name">Calle La Cultura</span><span class="stop-time">6:52 AM</span></div>
+            <div class="stop-item" style="background:rgba(29,78,216,.05);border-color:var(--blue-l)"><div class="stop-dot current"></div><span class="stop-name" style="color:var(--blue);font-weight:700">📍 Calle La Redención</span><span class="stop-time">7:00 AM</span></div>
+            <div class="stop-item"><div class="stop-dot upcoming"></div><span class="stop-name">Barrio La Yuca</span><span class="stop-time">7:08 AM</span></div>
+            <div class="stop-item"><div class="stop-dot upcoming"></div><span class="stop-name">Av. República de Colombia</span><span class="stop-time">7:14 AM</span></div>
+            <div class="stop-item"><div class="stop-dot upcoming"></div><span class="stop-name">🏫 Escuela Primaria Pantoja</span><span class="stop-time">7:22 AM</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: Rastreo -->
+      <div id="pt-rastreo" class="p-tab" style="display:none">
+        <div style="font-family:var(--fD);font-weight:700;font-size:1.05rem;color:var(--navy);margin-bottom:4px">🗺️ Mapa en vivo – Barrio Pantoja</div>
+        <div style="font-size:.83rem;color:var(--g600);margin-bottom:10px">Posición actual del bus EduTrans</div>
+        <div style="background:#f0fdf4;border:1.5px solid #bbf7d0;border-radius:var(--rs);padding:12px 14px;font-size:.81rem;color:#166534;margin-bottom:12px;line-height:1.5">
+          <b>🗺️ Planifica tu ruta:</b> <b>Clic izquierdo</b> → 🟢 Partida &nbsp;|&nbsp; <b>Clic derecho</b> → 🔴 Destino &nbsp;|&nbsp;
+          <button onclick="clearRouteSelection('map-padre')" style="background:none;border:none;cursor:pointer;color:#1d4ed8;font-weight:700;font-size:.81rem;padding:0">🗑️ Limpiar</button>
+        </div>
+        <div class="map-dash"><div id="map-padre" style="height:100%;width:100%"></div></div>
+        <div class="track-stats">
+          <div class="track-stat"><div class="tn" id="pr-speed">28</div><div class="tl">km/h</div></div>
+          <div class="track-stat"><div class="tn" id="p-eta3">22</div><div class="tl">min restantes</div></div>
+          <div class="track-stat"><div class="tn" id="pr-dist">3.2</div><div class="tl">km faltantes</div></div>
+          <div class="track-stat"><div class="tn" id="pr-stu">12</div><div class="tl">estudiantes</div></div>
+        </div>
+        <div style="font-size:.75rem;color:var(--g400);text-align:center;margin-top:8px">🔄 Actualizando en tiempo real</div>
+      </div>
+
+      <!-- TAB: Mis hijos -->
+      <div id="pt-hijos" class="p-tab" style="display:none">
+        <div class="sec-card">
+          <h3>👨‍🎓 Estudiantes registrados</h3>
+          <div id="p-hijos-detail"></div>
+        </div>
+      </div>
+
+      <!-- TAB: Perfil -->
+      <div id="pt-perfil" class="p-tab" style="display:none">
+        <div class="sec-card">
+          <h3>👤 Mi perfil</h3>
+          <div id="p-prof-rows"></div>
+          <button class="btn btn-danger btn-full btn-sm" style="margin-top:22px" onclick="logout()">Cerrar sesión</button>
+        </div>
+      </div>
+    </div><!-- /dash-body -->
+
+    <!-- Bottom Nav -->
+    <div class="bot-nav">
+      <button class="bot-btn active" id="pb-inicio" onclick="pTab('inicio')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+        <span>Inicio</span>
+      </button>
+      <button class="bot-btn" id="pb-rastreo" onclick="pTab('rastreo')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
+        <span>Rastreo</span>
+      </button>
+      <button class="bot-btn" id="pb-hijos" onclick="pTab('hijos')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+        <span>Mis Hijos</span>
+      </button>
+      <button class="bot-btn" id="pb-perfil" onclick="pTab('perfil')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        <span>Perfil</span>
+      </button>
+    </div>
+  </div>
+</div><!-- /screen-padre -->
+
+
+<!-- ══════════════════════════════════════════════════
+     SCREEN 4 — DASHBOARD CONDUCTOR
+══════════════════════════════════════════════════ -->
+<div id="screen-conductor" class="screen">
+  <div class="dash-wrap">
+
+    <div class="dash-topbar" style="background:var(--navy-light)">
+      <div class="dash-topbar-logo">🚌 Edu<span>Trans</span> <span class="dash-topbar-badge">CONDUCTOR</span></div>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Salir</button>
+    </div>
+
+    <div class="dash-header" style="background:linear-gradient(135deg,var(--navy),var(--navy-light));margin-top:0">
+      <h2 id="c-greeting">Conductor 🚌</h2>
+      <p>Bus · Placa: <strong id="c-placa" style="color:var(--accent)">—</strong> · Pantoja</p>
+    </div>
+
+    <div class="dash-body">
+
+      <!-- TAB: Ruta -->
+      <div id="ct-ruta" class="c-tab">
+
+        <!-- COMENZAR RUTA BUTTON -->
+        <div id="cta-comenzar-ruta" style="background:linear-gradient(135deg,#0a1628,#1a3060);border-radius:var(--r);padding:22px;margin-bottom:18px;text-align:center">
+          <div style="font-size:2.2rem;margin-bottom:8px">🚌</div>
+          <div style="font-family:var(--fD);font-weight:800;font-size:1.1rem;color:#fff;margin-bottom:5px">¿Listo para salir?</div>
+          <div style="font-size:.83rem;color:var(--g400);margin-bottom:18px">Al iniciar la ruta tu posición será visible en tiempo real para los padres</div>
+          <button class="btn btn-primary" style="padding:14px 34px;font-size:1rem;background:#22c55e;box-shadow:0 4px 18px rgba(34,197,94,.45)" onclick="comenzarRuta()">
+            ▶ Comenzar Ruta
+          </button>
+        </div>
+
+        <!-- EN RUTA – panel (hidden until route starts) -->
+        <div id="panel-en-ruta" style="display:none">
+          <!-- GPS notification toast -->
+          <div id="gps-notif" style="display:none;position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:999;background:var(--navy);color:#fff;padding:12px 20px;border-radius:30px;font-size:.86rem;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.4);white-space:nowrap;transition:all .3s;max-width:90vw;text-align:center"></div>
+
+          <!-- Live stats -->
+          <div class="dash-grid" style="margin-bottom:18px">
+            <div class="dash-stat"><div class="stat-ico green">⚡</div><div><h3 id="c-live-speed">0</h3><p>km/h</p></div></div>
+            <div class="dash-stat"><div class="stat-ico blue">⏱️</div><div><h3 id="c-live-eta">22</h3><p>min ETA escuela</p></div></div>
+            <div class="dash-stat"><div class="stat-ico amber">👦</div><div><h3 id="c-live-stu">0</h3><p>a bordo</p></div></div>
+          </div>
+
+          <!-- Progress bar -->
+          <div style="background:#fff;border-radius:var(--r);padding:16px 20px;margin-bottom:18px;border:1.5px solid var(--g200)">
+            <div style="display:flex;justify-content:space-between;font-size:.8rem;font-weight:700;color:var(--navy);margin-bottom:8px">
+              <span>Progreso de la ruta</span>
+              <span id="c-live-progress">0 / 6 paradas</span>
+            </div>
+            <div style="height:8px;background:var(--g200);border-radius:4px;overflow:hidden">
+              <div id="c-progress-bar" style="height:100%;background:linear-gradient(90deg,#22c55e,#38bdf8);border-radius:4px;width:0%;transition:width .6s ease"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="route-tog">
+          <div><h4 id="c-ruta-label">⚪ Ruta inactiva</h4><p id="c-ruta-sub">Presiona "Comenzar Ruta" para activar</p></div>
+          <button class="tog-sw off" id="c-tog" onclick="toggleRuta()"><div class="tog-kn"></div></button>
+        </div>
+        <div class="dash-grid">
+          <div class="dash-stat"><div class="stat-ico blue">👦</div><div><h3>6</h3><p>Estudiantes hoy</p></div></div>
+          <div class="dash-stat"><div class="stat-ico green">✅</div><div><h3 id="c-abordados">0</h3><p>Abordados</p></div></div>
+          <div class="dash-stat"><div class="stat-ico amber">📍</div><div><h3 id="c-progreso">0/6</h3><p>Progreso ruta</p></div></div>
+        </div>
+        <div class="sec-card">
+          <h3>📍 Paradas de hoy</h3>
+          <div class="stop-list" id="c-stop-list">
+            <div class="stop-item"><div class="stop-dot upcoming"></div><span class="stop-name">Entrada Pantoja (Av. Independencia)</span><span class="stop-time">6:45 AM</span></div>
+            <div class="stop-item"><div class="stop-dot upcoming"></div><span class="stop-name">Calle La Cultura</span><span class="stop-time">6:52 AM</span></div>
+            <div class="stop-item"><div class="stop-dot upcoming"></div><span class="stop-name">Calle La Redención</span><span class="stop-time">7:00 AM</span></div>
+            <div class="stop-item"><div class="stop-dot upcoming"></div><span class="stop-name">Barrio La Yuca</span><span class="stop-time">7:08 AM</span></div>
+            <div class="stop-item"><div class="stop-dot upcoming"></div><span class="stop-name">Av. República de Colombia</span><span class="stop-time">7:14 AM</span></div>
+            <div class="stop-item"><div class="stop-dot upcoming"></div><span class="stop-name">🏫 Escuela Primaria Pantoja</span><span class="stop-time">7:22 AM</span></div>
+          </div>
+        </div>
+        <div id="btn-finalizar-wrap" style="display:none;margin-top:6px">
+          <button class="btn btn-danger btn-full" onclick="finalizarRuta()">⏹ Finalizar Ruta</button>
+        </div>
+      </div>
+
+      <!-- TAB: Estudiantes -->
+      <div id="ct-estudiantes" class="c-tab" style="display:none">
+        <div class="sec-card">
+          <h3>👨‍🎓 Lista de estudiantes (6)</h3>
+          <div class="stu-list">
+            <div class="stu-item"><div class="stu-av">AG</div><div><div class="stu-name">Ana García</div><div class="stu-stop">📍 Entrada Pantoja (Aut. Duarte)</div></div><span class="stu-badge on">✅ A bordo</span></div>
+            <div class="stu-item"><div class="stu-av">LM</div><div><div class="stu-name">Luis Méndez</div><div class="stu-stop">📍 Calle La Cultura</div></div><span class="stu-badge on">✅ A bordo</span></div>
+            <div class="stu-item"><div class="stu-av">SR</div><div><div class="stu-name">Sofía Reyes</div><div class="stu-stop">📍 Calle La Redención</div></div><span class="stu-badge on">✅ A bordo</span></div>
+            <div class="stu-item"><div class="stu-av">MT</div><div><div class="stu-name">Miguel Torres</div><div class="stu-stop">📍 Barrio La Yuca</div></div><span class="stu-badge off">⏳ Pendiente</span></div>
+            <div class="stu-item"><div class="stu-av">VN</div><div><div class="stu-name">Valeria Núñez</div><div class="stu-stop">📍 Av. República de Colombia</div></div><span class="stu-badge off">⏳ Pendiente</span></div>
+            <div class="stu-item"><div class="stu-av">CP</div><div><div class="stu-name">Carlos Pérez</div><div class="stu-stop">📍 Av. República de Colombia</div></div><span class="stu-badge off">⏳ Pendiente</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: Mapa -->
+      <div id="ct-mapa" class="c-tab" style="display:none">
+        <div style="font-family:var(--fD);font-weight:700;font-size:1.05rem;color:var(--navy);margin-bottom:3px">🗺️ Mapa de ruta – Barrio Pantoja</div>
+        <div style="font-size:.83rem;color:var(--g600);margin-bottom:10px">Ruta en tiempo real del bus</div>
+        <div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:var(--rs);padding:12px 14px;font-size:.81rem;color:#1e40af;margin-bottom:12px;line-height:1.5">
+          <b>🗺️ Planifica una ruta:</b> <b>Clic izquierdo</b> → 🟢 Partida &nbsp;|&nbsp; <b>Clic derecho</b> → 🔴 Destino &nbsp;|&nbsp;
+          <button onclick="clearRouteSelection('map-conductor')" style="background:none;border:none;cursor:pointer;color:#1d4ed8;font-weight:700;font-size:.81rem;padding:0">🗑️ Limpiar</button>
+        </div>
+        <div class="map-dash"><div id="map-conductor" style="height:100%;width:100%"></div></div>
+        <div class="track-stats" style="margin-top:14px">
+          <div class="track-stat"><div class="tn" id="cm-speed">0</div><div class="tl">km/h</div></div>
+          <div class="track-stat"><div class="tn" id="cm-dist">—</div><div class="tl">km faltantes</div></div>
+          <div class="track-stat"><div class="tn" id="cm-arr">7:22</div><div class="tl">Llegada est.</div></div>
+        </div>
+        <div style="font-size:.75rem;color:var(--g400);text-align:center;margin-top:8px">🔄 Datos actualizados en tiempo real</div>
+      </div>
+
+      <!-- TAB: Perfil -->
+      <div id="ct-perfil" class="c-tab" style="display:none">
+        <div class="sec-card">
+          <h3>🚌 Mi perfil de conductor</h3>
+          <div id="c-prof-rows"></div>
+          <div id="c-fotos" style="margin-top:18px"></div>
+          <button class="btn btn-danger btn-full btn-sm" style="margin-top:22px" onclick="logout()">Cerrar sesión</button>
+        </div>
+      </div>
+
+    </div><!-- /dash-body -->
+
+    <!-- Bottom Nav Conductor -->
+    <div class="bot-nav">
+      <button class="bot-btn active" id="cb-ruta" onclick="cTab('ruta')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5z"/></svg>
+        <span>Mi Ruta</span>
+      </button>
+      <button class="bot-btn" id="cb-estudiantes" onclick="cTab('estudiantes')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+        <span>Estudiantes</span>
+      </button>
+      <button class="bot-btn" id="cb-mapa" onclick="cTab('mapa')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
+        <span>Mapa</span>
+      </button>
+      <button class="bot-btn" id="cb-perfil" onclick="cTab('perfil')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        <span>Perfil</span>
+      </button>
+    </div>
+  </div>
+</div><!-- /screen-conductor -->
+
+
+<!-- ══════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════ -->
+<script>
+/* ── State ── */
+const DB = { padres: [], conductores: [] };
+let currentUser = null;
+let authMode = 'login'; // 'login' | 'register'
+let rolSelec = 'padre';
+let etaVal = 22;
+let rutaActiva = true;
+let maps = {}; // store map instances
+
+/* ══════════════════════════
+   SCREEN MANAGEMENT
+══════════════════════════ */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+
+  // Init maps after screen is visible
+  if (id === 'screen-landing')   setTimeout(() => initMap('map-landing'), 100);
+  if (id === 'screen-padre')     setTimeout(() => initMap('map-padre'), 200);
+  if (id === 'screen-conductor') setTimeout(() => initMap('map-conductor'), 200);
+}
+
+function scrollSec(id) {
+  // Make sure landing is active
+  showScreen('screen-landing');
+  setTimeout(() => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  }, 50);
+  // Update active nav
+  document.querySelectorAll('.nav-link').forEach(b => b.classList.remove('active'));
+}
+
+/* ══════════════════════════
+   MAP
+══════════════════════════ */
+// Barrio Pantoja – Municipio Los Alcarrizos (frente a Los Alcarrizos), Provincia Santo Domingo
+const PANTOJA = [18.5105, -70.0182];
+const STOPS = [
+  { pos:[18.5135,-70.0240], name:'Parada 1 – Entrada Barrio Pantoja (Av. Independencia)',  passed:true,  current:false, dest:false },
+  { pos:[18.5122,-70.0220], name:'Parada 2 – Calle La Cultura',                             passed:true,  current:false, dest:false },
+  { pos:[18.5112,-70.0205], name:'Parada 3 – Calle La Redención',                           passed:false, current:true,  dest:false },
+  { pos:[18.5102,-70.0190], name:'Parada 4 – Barrio La Yuca',                               passed:false, current:false, dest:false },
+  { pos:[18.5090,-70.0172], name:'Parada 5 – Av. República de Colombia',                    passed:false, current:false, dest:false },
+  { pos:[18.5075,-70.0155], name:'🏫 Escuela Primaria Pantoja (Destino)',                    passed:false, current:false, dest:true  },
+];
+const BUS_POS = [18.5113, -70.0207];
+
+// Route selection state
+let routeMarkerA = null;   // punto de partida
+let routeMarkerB = null;   // punto de llegada
+let routeLine    = null;   // línea entre A y B
+let routeSelectMode = {}; // { [containerId]: true/false }
+
+function clearRouteSelection(containerId) {
+  const map = maps[containerId];
+  if (!map) return;
+  if (routeMarkerA) { map.removeLayer(routeMarkerA); routeMarkerA = null; }
+  if (routeMarkerB) { map.removeLayer(routeMarkerB); routeMarkerB = null; }
+  if (routeLine)    { map.removeLayer(routeLine);    routeLine    = null; }
+  updateRouteInfo(null, null);
+}
+
+function updateRouteInfo(posA, posB) {
+  const info = document.getElementById('route-info');
+  if (!info) return;
+  if (!posA && !posB) {
+    info.innerHTML = '<span style="color:var(--g600)">Haz <b>clic izquierdo</b> para fijar el punto de partida 🟢 y <b>clic derecho</b> para fijar el destino 🔴.</span>';
+    return;
+  }
+  if (posA && !posB) {
+    info.innerHTML = `<span style="color:#15803d">🟢 Partida fijada (${posA.lat.toFixed(5)}, ${posA.lng.toFixed(5)})</span> — Ahora haz <b>clic derecho</b> para el destino 🔴`;
+    return;
+  }
+  if (posA && posB) {
+    const dist = posA.distanceTo(posB);
+    const km   = (dist / 1000).toFixed(2);
+    const mins = Math.round(dist / 1000 / 25 * 60); // ~25 km/h bus
+    info.innerHTML = `🟢 <b>Partida</b>: (${posA.lat.toFixed(5)}, ${posA.lng.toFixed(5)}) &nbsp;→&nbsp; 🔴 <b>Destino</b>: (${posB.lat.toFixed(5)}, ${posB.lng.toFixed(5)})<br><b>Distancia:</b> ${km} km &nbsp;|&nbsp; <b>ETA aprox.:</b> ${mins} min en bus`;
+  }
+}
+
+function enableRouteSelection(containerId) {
+  const map = maps[containerId];
+  if (!map) return;
+  routeSelectMode[containerId] = true;
+
+  const L = window.L;
+
+  const iconA = L.divIcon({
+    className:'',
+    html:`<div style="background:#22c55e;color:#fff;font-size:13px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 3px 10px rgba(34,197,94,.6);font-weight:700">A</div>`,
+    iconSize:[30,30], iconAnchor:[15,15]
+  });
+  const iconB = L.divIcon({
+    className:'',
+    html:`<div style="background:#ef4444;color:#fff;font-size:13px;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 3px 10px rgba(239,68,68,.6);font-weight:700">B</div>`,
+    iconSize:[30,30], iconAnchor:[15,15]
+  });
+
+  // Left click → punto de partida (A)
+  map.on('click', function(e) {
+    if (!routeSelectMode[containerId]) return;
+    if (routeMarkerA) map.removeLayer(routeMarkerA);
+    if (routeLine)    { map.removeLayer(routeLine); routeLine = null; }
+    routeMarkerA = L.marker(e.latlng, { icon: iconA, draggable: true })
+      .addTo(map)
+      .bindPopup('🟢 <b>Punto de partida</b>').openPopup();
+    routeMarkerA.on('dragend', () => {
+      if (routeMarkerB) drawRouteLine(map, L);
+      updateRouteInfo(routeMarkerA.getLatLng(), routeMarkerB ? routeMarkerB.getLatLng() : null);
+    });
+    if (routeMarkerB) drawRouteLine(map, L);
+    updateRouteInfo(routeMarkerA.getLatLng(), routeMarkerB ? routeMarkerB.getLatLng() : null);
+  });
+
+  // Right click → punto de llegada (B)
+  map.on('contextmenu', function(e) {
+    if (!routeSelectMode[containerId]) return;
+    if (routeMarkerB) map.removeLayer(routeMarkerB);
+    if (routeLine)    { map.removeLayer(routeLine); routeLine = null; }
+    routeMarkerB = L.marker(e.latlng, { icon: iconB, draggable: true })
+      .addTo(map)
+      .bindPopup('🔴 <b>Punto de destino</b>').openPopup();
+    routeMarkerB.on('dragend', () => {
+      if (routeMarkerA) drawRouteLine(map, L);
+      updateRouteInfo(routeMarkerA ? routeMarkerA.getLatLng() : null, routeMarkerB.getLatLng());
+    });
+    if (routeMarkerA) drawRouteLine(map, L);
+    updateRouteInfo(routeMarkerA ? routeMarkerA.getLatLng() : null, routeMarkerB.getLatLng());
+  });
+}
+
+function drawRouteLine(map, L) {
+  if (routeLine) map.removeLayer(routeLine);
+  if (!routeMarkerA || !routeMarkerB) return;
+  routeLine = L.polyline(
+    [routeMarkerA.getLatLng(), routeMarkerB.getLatLng()],
+    { color:'#f59e0b', weight:4, opacity:.85, dashArray:'8,5' }
+  ).addTo(map);
+}
+
+function initMap(containerId) {
+  if (maps[containerId]) return; // already initialised
+  const el = document.getElementById(containerId);
+  if (!el || el.offsetHeight === 0) return;
+
+  const L = window.L;
+  if (!L) { console.warn('Leaflet not loaded'); return; }
+
+  const map = L.map(containerId, { center:PANTOJA, zoom:16, scrollWheelZoom:false });
+  maps[containerId] = map;
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution:'© <a href="https://openstreetmap.org">OpenStreetMap</a>', maxZoom:19
+  }).addTo(map);
+
+  // Route line
+  L.polyline(STOPS.map(s => s.pos), { color:'#1d4ed8', weight:4, opacity:.72, dashArray:'9,5' }).addTo(map);
+
+  // Stop markers
+  STOPS.forEach(s => {
+    const color = s.dest ? '#0a1628' : s.current ? '#38bdf8' : s.passed ? '#22c55e' : '#94a3b8';
+    const sz = s.dest || s.current ? 14 : 10;
+    const icon = L.divIcon({
+      className:'',
+      html:`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${color};border:2.5px solid #fff;box-shadow:0 0 0 2px ${color}"></div>`,
+      iconSize:[sz,sz], iconAnchor:[sz/2,sz/2]
+    });
+    const status = s.passed ? '✅ Pasada' : s.current ? '📍 Bus aquí' : '⏳ Pendiente';
+    L.marker(s.pos, {icon}).addTo(map)
+     .bindPopup(`<b>${s.name}</b><br><span style="font-size:.8rem;color:#64748b">${status}</span>`);
+  });
+
+  // Bus marker
+  const busIcon = L.divIcon({
+    className:'',
+    html:`<div style="background:#1d4ed8;color:#fff;font-size:18px;width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 4px 12px rgba(29,78,216,.5)">🚌</div>`,
+    iconSize:[34,34], iconAnchor:[17,17]
+  });
+  L.marker(BUS_POS, {icon:busIcon}).addTo(map)
+   .bindPopup('<b>🚌 Bus EduTrans</b><br>En ruta · 28 km/h<br>Próxima parada: Barrio La Yuca')
+   .openPopup();
+
+  // Enable route selection for all maps
+  enableRouteSelection(containerId);
+}
+
+/* ══════════════════════════
+   AUTH
+══════════════════════════ */
+function setRol(r) {
+  rolSelec = r;
+  document.getElementById('rol-padre').classList.toggle('active', r === 'padre');
+  document.getElementById('rol-conductor').classList.toggle('active', r === 'conductor');
+  document.getElementById('f-hijo').style.display      = (r === 'padre')    ? '' : 'none';
+  document.getElementById('f-conductor').style.display = (r === 'conductor')? '' : 'none';
+  clearAuthMsg();
+}
+
+function toggleAuthMode() {
+  authMode = authMode === 'login' ? 'register' : 'login';
+  const isReg = authMode === 'register';
+  document.getElementById('auth-subtitle').textContent   = isReg ? 'Crea tu cuenta en EduTrans' : 'Bienvenido de vuelta · EduTrans Pantoja';
+  document.getElementById('auth-submit-btn').textContent = isReg ? 'Crear cuenta' : 'Iniciar sesión';
+  document.getElementById('auth-switch-txt').textContent = isReg ? '¿Ya tienes cuenta?' : '¿No tienes cuenta?';
+  document.getElementById('auth-switch-lnk').textContent = isReg ? 'Inicia sesión' : 'Regístrate aquí';
+  document.getElementById('role-toggle').style.display   = isReg ? 'grid' : 'none';
+  document.getElementById('f-nombre').style.display      = isReg ? '' : 'none';
+  document.getElementById('f-tel').style.display         = isReg ? '' : 'none';
+  document.getElementById('f-hijo').style.display        = (isReg && rolSelec === 'padre') ? '' : 'none';
+  document.getElementById('f-conductor').style.display   = (isReg && rolSelec === 'conductor') ? '' : 'none';
+  clearAuthMsg();
+}
+
+function clearAuthMsg() {
+  document.getElementById('auth-err').style.display = 'none';
+  document.getElementById('auth-ok').style.display  = 'none';
+}
+function showErr(msg) { const el=document.getElementById('auth-err'); el.textContent='⚠️ '+msg; el.style.display=''; }
+function showOk(msg)  { const el=document.getElementById('auth-ok');  el.textContent='✅ '+msg; el.style.display=''; }
+
+function triggerFile(id) { document.getElementById(id).click(); }
+
+function previewPhoto(input, prevId) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById(prevId);
+    img.src = e.target.result;
+    img.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function authSubmit() {
+  clearAuthMsg();
+  const email = document.getElementById('inp-email').value.trim();
+  const pass  = document.getElementById('inp-pass').value;
+  if (!email || !pass) return showErr('Completa correo y contraseña.');
+
+  if (authMode === 'login') {
+    const padre = DB.padres.find(p => p.email === email && p.password === pass);
+    if (padre) return loginAs(padre, 'padre');
+    const cond  = DB.conductores.find(c => c.email === email && c.password === pass);
+    if (cond)  return loginAs(cond, 'conductor');
+    return showErr('Correo o contraseña incorrectos.');
+  }
+
+  // Register
+  const nombre = document.getElementById('inp-nombre').value.trim();
+  const tel    = document.getElementById('inp-tel').value.trim();
+  if (!nombre) return showErr('Ingresa tu nombre completo.');
+  if (pass.length < 6) return showErr('La contraseña debe tener al menos 6 caracteres.');
+
+  if (rolSelec === 'padre') {
+    const hijo = document.getElementById('inp-hijo').value.trim();
+    if (!hijo) return showErr('Ingresa el nombre del estudiante.');
+    if (DB.padres.find(p => p.email === email)) return showErr('Este correo ya está registrado.');
+    DB.padres.push({ id:Date.now(), nombre, email, password:pass, telefono:tel, hijos:[hijo], tipo:'padre' });
+    showOk('¡Registro exitoso! Ahora inicia sesión.');
+    authMode = 'register'; toggleAuthMode(); // switch back to login UI
+  } else {
+    const placa      = document.getElementById('inp-placa').value.trim().toUpperCase();
+    const anio       = document.getElementById('inp-anio').value.trim();
+    const modelo     = document.getElementById('inp-modelo').value.trim();
+    const color      = document.getElementById('inp-color').value.trim();
+    const capacidad  = document.getElementById('inp-capacidad').value.trim();
+    const combustible= document.getElementById('inp-combustible').value;
+    const soat       = document.getElementById('inp-soat').value.trim();
+    const soatExp    = document.getElementById('inp-soat-exp').value;
+    const licencia   = document.getElementById('inp-licencia').value.trim();
+    const licCat     = document.getElementById('inp-lic-cat').value;
+    const emerg      = document.getElementById('inp-emerg').value.trim();
+    const extintor   = document.getElementById('chk-extintor').checked;
+    const botiquin   = document.getElementById('chk-botiquin').checked;
+    const cinturones = document.getElementById('chk-cinturones').checked;
+    const fBus  = document.getElementById('file-bus').files[0];
+    const fMat  = document.getElementById('file-mat').files[0];
+    const fLic  = document.getElementById('file-lic').files[0];
+    if (!placa)       return showErr('Ingresa la placa del bus.');
+    if (!anio)        return showErr('Ingresa el año del vehículo.');
+    if (!modelo)      return showErr('Ingresa la marca y modelo del bus.');
+    if (!color)       return showErr('Ingresa el color del bus.');
+    if (!capacidad)   return showErr('Ingresa la capacidad en asientos.');
+    if (!combustible) return showErr('Selecciona el tipo de combustible.');
+    if (!soat)        return showErr('Ingresa el número de SOAT / seguro.');
+    if (!soatExp)     return showErr('Indica la fecha de vencimiento del seguro.');
+    if (!licencia)    return showErr('Ingresa el número de licencia.');
+    if (!licCat)      return showErr('Selecciona la categoría de tu licencia.');
+    if (!emerg)       return showErr('Ingresa un número de emergencia.');
+    if (!extintor)    return showErr('Confirma que el bus tiene extintor de incendios.');
+    if (!botiquin)    return showErr('Confirma que el bus tiene botiquín de primeros auxilios.');
+    if (!cinturones)  return showErr('Confirma que todos los asientos tienen cinturón.');
+    if (!fBus)        return showErr('Sube una foto del bus.');
+    if (!fMat)        return showErr('Sube una foto de la matrícula.');
+    if (!fLic)        return showErr('Sube una foto de tu licencia.');
+    if (DB.conductores.find(c => c.email === email)) return showErr('Este correo ya está registrado.');
+    DB.conductores.push({
+      id:Date.now(), nombre, email, password:pass, telefono:tel,
+      placa, anio, modelo, color, capacidad, combustible,
+      soat, soatExp, licencia, licCat, emerg,
+      extintor, botiquin, cinturones,
+      fotoBus:fBus, fotoMatricula:fMat, fotoLicencia:fLic, tipo:'conductor'
+    });
+    showOk('¡Registro exitoso! Tu perfil de conductor fue verificado. Ahora inicia sesión.');
+    authMode = 'register'; toggleAuthMode();
+  }
+}
+
+function loginAs(user, tipo) {
+  currentUser = user;
+  if (tipo === 'padre') {
+    // Fill padre dashboard
+    document.getElementById('p-greeting').textContent = 'Hola, ' + user.nombre.split(' ')[0] + ' 👋';
+    document.getElementById('p-nhijos').textContent = user.hijos.length;
+    document.getElementById('p-eta').textContent  = etaVal + ' min';
+    document.getElementById('p-eta2').textContent = etaVal;
+    document.getElementById('p-eta3').textContent = etaVal;
+
+    // Hijos list (inicio tab)
+    const hl = document.getElementById('p-hijos-list');
+    hl.innerHTML = user.hijos.map(h => `
+      <div style="display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--g200)">
+        <div class="stu-av">${h[0]}</div>
+        <div><div style="font-weight:600;font-size:.9rem;color:var(--navy)">${h}</div>
+          <div style="font-size:.78rem;color:var(--g600)">Parada: Calle La Redención</div></div>
+        <span style="margin-left:auto;background:rgba(29,78,216,.08);border:1px solid rgba(29,78,216,.2);padding:3px 11px;border-radius:20px;font-size:.8rem;font-weight:600;color:var(--blue)">En ruta</span>
+      </div>`).join('');
+
+    // Hijos detail tab
+    const hd = document.getElementById('p-hijos-detail');
+    hd.innerHTML = user.hijos.map(h => `
+      <div style="padding:16px 0;border-bottom:1px solid var(--g200)">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="stu-av" style="width:46px;height:46px;font-size:.95rem">${h[0]}</div>
+          <div>
+            <div style="font-weight:700;font-size:1rem;color:var(--navy)">${h}</div>
+            <div style="font-size:.82rem;color:var(--g600);margin-top:2px">Escuela Primaria Pantoja · D.M. Pantoja</div>
+            <div style="font-size:.82rem;color:var(--blue);margin-top:4px;font-weight:600">🚌 Bus en ruta · ETA ${etaVal} min</div>
+          </div>
+        </div>
+      </div>`).join('');
+
+    // Profile rows
+    const pr = document.getElementById('p-prof-rows');
+    pr.innerHTML = [['Nombre',user.nombre],['Correo',user.email],['Teléfono',user.telefono||'No registrado'],['Rol','Padre/Madre'],['Ciudad','Pantoja, SD Oeste']]
+      .map(([k,v]) => `<div class="prof-row"><span class="prof-k">${k}</span><span class="prof-v">${v}</span></div>`).join('');
+
+    showScreen('screen-padre');
+    pTab('inicio');
+  } else {
+    // Conductor
+    document.getElementById('c-greeting').textContent = 'Conductor: ' + user.nombre.split(' ')[0] + ' 🚌';
+    document.getElementById('c-placa').textContent    = user.placa;
+
+    const cr = document.getElementById('c-prof-rows');
+    const safeRows = [
+      ['Nombre', user.nombre],
+      ['Correo', user.email],
+      ['Teléfono', user.telefono||'No registrado'],
+      ['Placa del bus', user.placa||'—'],
+      ['Vehículo', (user.anio||'—')+' '+( user.modelo||'—')],
+      ['Color', user.color||'—'],
+      ['Capacidad', user.capacidad ? user.capacidad+' asientos' : '—'],
+      ['Combustible', user.combustible||'—'],
+      ['Licencia', (user.licencia||'—')+' (Cat. '+(user.licCat||'—')+')'],
+      ['SOAT / Seguro', (user.soat||'—')+' · vence: '+(user.soatExp||'—')],
+      ['Emergencias', user.emerg||'—'],
+      ['Extintor', user.extintor ? '✅ Sí' : '❌ No'],
+      ['Botiquín', user.botiquin ? '✅ Sí' : '❌ No'],
+      ['Cinturones', user.cinturones ? '✅ Todos' : '❌ Faltan'],
+      ['Rol', 'Conductor'],
+      ['Ciudad', 'Pantoja, SD Oeste']
+    ];
+    cr.innerHTML = safeRows.map(([k,v]) => `<div class="prof-row"><span class="prof-k">${k}</span><span class="prof-v" style="${k==='Placa del bus'?'font-weight:700;color:var(--blue)':''}">${v}</span></div>`).join('');
+
+    // Fotos
+    const fotos = document.getElementById('c-fotos');
+    let fotosHTML = '';
+    if (user.fotoBus) {
+      const urlB = URL.createObjectURL(user.fotoBus);
+      fotosHTML += `<div style="margin-bottom:14px"><div style="font-size:.78rem;font-weight:700;color:var(--g600);text-transform:uppercase;letter-spacing:.07em;margin-bottom:7px">Foto del Bus</div><img src="${urlB}" class="img-preview"/></div>`;
+    }
+    if (user.fotoMatricula) {
+      const urlM = URL.createObjectURL(user.fotoMatricula);
+      fotosHTML += `<div><div style="font-size:.78rem;font-weight:700;color:var(--g600);text-transform:uppercase;letter-spacing:.07em;margin-bottom:7px">Foto de Matrícula</div><img src="${urlM}" class="img-preview"/></div>`;
+    }
+    fotos.innerHTML = fotosHTML;
+
+    showScreen('screen-conductor');
+    cTab('ruta');
+  }
+}
+
+function logout() {
+  currentUser = null;
+  finalizarRuta();
+  ['inp-nombre','inp-email','inp-pass','inp-tel','inp-hijo','inp-placa',
+   'inp-anio','inp-modelo','inp-color','inp-capacidad','inp-soat',
+   'inp-licencia','inp-emerg'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.value = '';
+  });
+  ['prev-bus','prev-mat','prev-lic'].forEach(id => { const el=document.getElementById(id); if(el){el.src='';el.style.display='none';} });
+  clearAuthMsg();
+  showScreen('screen-landing');
+}
+
+/* ══════════════════════════
+   PADRE TABS
+══════════════════════════ */
+function pTab(tab) {
+  document.querySelectorAll('.p-tab').forEach(t => t.style.display='none');
+  document.querySelectorAll('.bot-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('pt-'+tab).style.display = '';
+  const btn = document.getElementById('pb-'+tab);
+  if (btn) btn.classList.add('active');
+  if (tab === 'rastreo') setTimeout(() => initMap('map-padre'), 150);
+}
+
+/* ══════════════════════════
+   CONDUCTOR TABS
+══════════════════════════ */
+function cTab(tab) {
+  document.querySelectorAll('.c-tab').forEach(t => t.style.display='none');
+  document.querySelectorAll('.bot-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('ct-'+tab).style.display = '';
+  const btn = document.getElementById('cb-'+tab);
+  if (btn) btn.classList.add('active');
+  if (tab === 'mapa') setTimeout(() => initMap('map-conductor'), 150);
+}
+
+/* ══════════════════════════
+   CONDUCTOR TOGGLE RUTA
+══════════════════════════ */
+function toggleRuta() {
+  rutaActiva = !rutaActiva;
+  const sw = document.getElementById('c-tog');
+  sw.classList.toggle('on',  rutaActiva);
+  sw.classList.toggle('off', !rutaActiva);
+  document.getElementById('c-ruta-label').textContent = rutaActiva ? '🟢 Ruta activa' : '⚪ Ruta inactiva';
+  document.getElementById('c-ruta-sub').textContent   = rutaActiva
+    ? 'Los padres pueden ver tu ubicación en tiempo real'
+    : 'Activa la ruta para comenzar';
+}
+
+/* ══════════════════════════════════════
+   COMENZAR RUTA – simulación del bus
+══════════════════════════════════════ */
+let rutaInterval      = null;
+let rutaSimInterval   = null;
+let liveStatsInterval = null;
+let busSimMarker      = null;
+let rutaStep          = 0;
+let rutaEnCurso       = false;
+let notifTimeout      = null;
+
+// Waypoints de simulación entre cada parada (lat, lng)
+const SIM_WAYPOINTS = [
+  [18.5135,-70.0240],
+  [18.5130,-70.0232],
+  [18.5126,-70.0226],
+  [18.5122,-70.0220],
+  [18.5118,-70.0215],
+  [18.5115,-70.0210],
+  [18.5112,-70.0205],
+  [18.5108,-70.0200],
+  [18.5105,-70.0196],
+  [18.5102,-70.0190],
+  [18.5096,-70.0183],
+  [18.5090,-70.0172],
+  [18.5083,-70.0164],
+  [18.5075,-70.0155],
+];
+
+// Notificaciones de GPS al conductor
+const GPS_NOTIFS = [
+  { step:0,  msg:'🚦 Inicia ruta en Entrada Barrio Pantoja' },
+  { step:2,  msg:'⬆️ Continúa recto 300 m por Av. Independencia' },
+  { step:3,  msg:'⬅️ En 200 metros, gira a la izquierda hacia Calle La Cultura' },
+  { step:4,  msg:'📍 Parada: Calle La Cultura – Recoge estudiantes' },
+  { step:5,  msg:'⬆️ Continúa 150 m hacia Calle La Redención' },
+  { step:6,  msg:'⬅️ Gira a la izquierda en 100 m – Calle La Redención' },
+  { step:7,  msg:'📍 Parada: Calle La Redención – Verifica cinturones ✅' },
+  { step:8,  msg:'⬅️ Gira a la izquierda hacia Barrio La Yuca' },
+  { step:9,  msg:'📍 Parada: Barrio La Yuca – Confirma lista de estudiantes' },
+  { step:10, msg:'⬆️ Continúa 200 m por Av. República de Colombia' },
+  { step:11, msg:'📍 Parada: Av. República de Colombia' },
+  { step:12, msg:'🏫 En 300 m llegarás a la Escuela Primaria Pantoja' },
+  { step:13, msg:'✅ Has llegado a tu destino – Escuela Primaria Pantoja 🎉' },
+];
+
+function showGPSNotif(msg) {
+  const el = document.getElementById('gps-notif');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+  if (notifTimeout) clearTimeout(notifTimeout);
+  notifTimeout = setTimeout(() => { el.style.display = 'none'; }, 5500);
+}
+
+function comenzarRuta() {
+  if (rutaEnCurso) return;
+  rutaEnCurso = true;
+  rutaStep    = 0;
+
+  // UI changes
+  document.getElementById('cta-comenzar-ruta').style.display = 'none';
+  document.getElementById('panel-en-ruta').style.display = '';
+  document.getElementById('btn-finalizar-wrap').style.display = '';
+
+  // Activate toggle
+  rutaActiva = true;
+  const sw = document.getElementById('c-tog');
+  sw.classList.add('on'); sw.classList.remove('off');
+  document.getElementById('c-ruta-label').textContent = '🟢 Ruta activa';
+  document.getElementById('c-ruta-sub').textContent   = 'Los padres pueden ver tu ubicación en tiempo real';
+
+  // Init conductor map now and add the live bus
+  setTimeout(() => {
+    initMap('map-conductor');
+    addLiveBusMarker();
+    startBusSimulation();
+  }, 200);
+
+  // Init live stats
+  startLiveStats();
+  showGPSNotif('🚌 Ruta iniciada – ¡Buen viaje! Mantén velocidad segura.');
+}
+
+function addLiveBusMarker() {
+  const map = maps['map-conductor'];
+  if (!map) return;
+  const L = window.L;
+  const busSimIcon = L.divIcon({
+    className:'',
+    html:`<div style="background:#22c55e;color:#fff;font-size:17px;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 0 0 4px rgba(34,197,94,.35),0 4px 14px rgba(0,0,0,.3);animation:pulse 1.5s infinite">🚌</div>`,
+    iconSize:[36,36], iconAnchor:[18,18]
+  });
+  const startPos = SIM_WAYPOINTS[0];
+  busSimMarker = L.marker(startPos, { icon: busSimIcon, zIndexOffset: 1000 })
+    .addTo(map)
+    .bindPopup('<b>🚌 Tu bus (en vivo)</b><br>Ruta activa · EduTrans')
+    .openPopup();
+  map.setView(startPos, 17);
+}
+
+function startBusSimulation() {
+  rutaSimInterval = setInterval(() => {
+    if (!rutaEnCurso) { clearInterval(rutaSimInterval); return; }
+    if (rutaStep >= SIM_WAYPOINTS.length) {
+      clearInterval(rutaSimInterval);
+      showGPSNotif('✅ Has llegado a tu destino – Escuela Primaria Pantoja 🎉');
+      return;
+    }
+
+    const pos = SIM_WAYPOINTS[rutaStep];
+
+    // Move live marker on conductor map
+    if (busSimMarker) {
+      busSimMarker.setLatLng(pos);
+      const map = maps['map-conductor'];
+      if (map) map.panTo(pos, { animate: true, duration: 0.8 });
+    }
+
+    // Also update the static bus marker on other maps (padre, landing)
+    ['map-padre', 'map-landing'].forEach(mid => {
+      const m = maps[mid];
+      if (!m) return;
+      // find bus marker by data (simple approach: remove & re-add not practical,
+      // so we use a stored ref)
+    });
+
+    // GPS notifications
+    const notif = GPS_NOTIFS.find(n => n.step === rutaStep);
+    if (notif) showGPSNotif(notif.msg);
+
+    // Update stop list
+    updateStopList(rutaStep);
+
+    rutaStep++;
+  }, 3500); // move every 3.5s
+}
+
+function updateStopList(step) {
+  const stopNames = [
+    'Entrada Pantoja (Av. Independencia)',
+    'Calle La Cultura',
+    'Calle La Redención',
+    'Barrio La Yuca',
+    'Av. República de Colombia',
+    '🏫 Escuela Primaria Pantoja'
+  ];
+  const stopTimes = ['6:45 AM','6:52 AM','7:00 AM','7:08 AM','7:14 AM','7:22 AM'];
+
+  // Map waypoint steps to stop indices (rough mapping)
+  const stepToStop = [0,0,0,1,1,1,2,2,2,3,3,4,4,5];
+  const currentStop = stepToStop[Math.min(step, stepToStop.length-1)];
+  const passed      = Math.max(0, currentStop);
+  const abordados   = Math.min(passed+1, 6);
+
+  const sl = document.getElementById('c-stop-list');
+  if (!sl) return;
+  sl.innerHTML = stopNames.map((name, i) => {
+    let cls = 'upcoming'; let extra = '';
+    if (i < currentStop)  { cls = 'passed'; }
+    if (i === currentStop) {
+      cls = 'current';
+      extra = 'style="background:rgba(29,78,216,.05);border-color:var(--blue-l)"';
+      name = '📍 '+name;
+    }
+    return `<div class="stop-item" ${extra}><div class="stop-dot ${cls}"></div><span class="stop-name" ${i===currentStop?'style="color:var(--blue);font-weight:700"':''} >${name}</span><span class="stop-time">${stopTimes[i]}</span></div>`;
+  }).join('');
+
+  // Update progress
+  const prog = document.getElementById('c-progreso');
+  const ab   = document.getElementById('c-abordados');
+  const pb   = document.getElementById('c-progress-bar');
+  const lp   = document.getElementById('c-live-progress');
+  const ls   = document.getElementById('c-live-stu');
+  if (prog) prog.textContent = currentStop+'/6';
+  if (ab)   ab.textContent   = abordados;
+  if (pb)   pb.style.width   = Math.round((currentStop/6)*100)+'%';
+  if (lp)   lp.textContent   = currentStop+' / 6 paradas';
+  if (ls)   ls.textContent   = abordados;
+}
+
+function finalizarRuta() {
+  rutaEnCurso = false;
+  if (rutaSimInterval)   { clearInterval(rutaSimInterval);   rutaSimInterval = null; }
+  if (liveStatsInterval) { clearInterval(liveStatsInterval); liveStatsInterval = null; }
+  rutaStep = 0;
+
+  const cta = document.getElementById('cta-comenzar-ruta');
+  const pan = document.getElementById('panel-en-ruta');
+  const btn = document.getElementById('btn-finalizar-wrap');
+  if (cta) cta.style.display = '';
+  if (pan) pan.style.display = 'none';
+  if (btn) btn.style.display = 'none';
+
+  rutaActiva = false;
+  const sw = document.getElementById('c-tog');
+  if (sw) { sw.classList.remove('on'); sw.classList.add('off'); }
+  const rl = document.getElementById('c-ruta-label');
+  const rs = document.getElementById('c-ruta-sub');
+  if (rl) rl.textContent = '⚪ Ruta inactiva';
+  if (rs) rs.textContent = 'Presiona "Comenzar Ruta" para activar';
+
+  // Remove live bus marker from conductor map
+  if (busSimMarker && maps['map-conductor']) {
+    maps['map-conductor'].removeLayer(busSimMarker);
+    busSimMarker = null;
+  }
+}
+
+/* ══════════════════════════════════════
+   LIVE STATS – auto-update todos los dashboards
+══════════════════════════════════════ */
+function startLiveStats() {
+  if (liveStatsInterval) clearInterval(liveStatsInterval);
+
+  let speedBase = 0;
+  let etaCount  = 22;
+  let stuCount  = 0;
+  let distCount = 3.8;
+
+  liveStatsInterval = setInterval(() => {
+    if (!rutaEnCurso) return;
+
+    // Simulate speed (20-45 km/h, varies)
+    const delta = (Math.random() - 0.45) * 6;
+    speedBase = Math.min(45, Math.max(5, speedBase + delta));
+    const speed = Math.round(speedBase + (rutaStep < 2 ? 0 : 15));
+
+    // ETA decreases as route progresses
+    etaCount = Math.max(0, 22 - Math.round(rutaStep * 1.6));
+
+    // Students boarding
+    stuCount = Math.min(6, Math.floor(rutaStep / 2.2));
+
+    // Distance remaining
+    distCount = Math.max(0, +(3.8 - rutaStep * 0.29).toFixed(1));
+
+    // Arrival time
+    const now = new Date();
+    now.setMinutes(now.getMinutes() + etaCount);
+    const arrStr = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
+
+    // ─ Conductor map stats
+    const cmSpeed = document.getElementById('cm-speed');
+    const cmDist  = document.getElementById('cm-dist');
+    const cmArr   = document.getElementById('cm-arr');
+    if (cmSpeed) cmSpeed.textContent = speed;
+    if (cmDist)  cmDist.textContent  = distCount;
+    if (cmArr)   cmArr.textContent   = arrStr;
+
+    // ─ Conductor ruta live stats
+    const clSpeed = document.getElementById('c-live-speed');
+    const clEta   = document.getElementById('c-live-eta');
+    if (clSpeed) clSpeed.textContent = speed;
+    if (clEta)   clEta.textContent   = etaCount;
+
+    // ─ Padre rastreo stats
+    const prSpeed = document.getElementById('pr-speed');
+    const prDist  = document.getElementById('pr-dist');
+    const prStu   = document.getElementById('pr-stu');
+    if (prSpeed) prSpeed.textContent = speed;
+    if (prDist)  prDist.textContent  = distCount;
+    if (prStu)   prStu.textContent   = stuCount;
+
+    // ─ Landing stats
+    const lsSpeed = document.getElementById('ls-speed');
+    const lsEta   = document.getElementById('ls-eta');
+    const lsStu   = document.getElementById('ls-stu');
+    const lsStat  = document.getElementById('ls-status');
+    if (lsSpeed) lsSpeed.textContent = speed;
+    if (lsEta)   lsEta.textContent   = etaCount;
+    if (lsStu)   lsStu.textContent   = stuCount;
+    if (lsStat)  lsStat.textContent  = '🟢';
+
+    // ─ Padre ETA elements
+    etaVal = etaCount;
+    ['p-eta','p-eta2','p-eta3'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = id === 'p-eta' ? etaVal+' min' : etaVal;
+    });
+
+  }, 2500); // update every 2.5s
+}
+
+/* ══════════════════════════
+   INIT ON LOAD
+══════════════════════════ */
+window.addEventListener('load', () => {
+  // Init landing map after a short delay to ensure layout is ready
+  setTimeout(() => initMap('map-landing'), 400);
+
+  // Start passive live-stats cycle for landing page
+  setInterval(() => {
+    if (rutaEnCurso) return; // handled by startLiveStats
+    const speed = Math.floor(Math.random()*12)+22;
+    const stu   = Math.floor(Math.random()*4)+10;
+    const eta   = Math.max(1, etaVal - (Math.random()>.7 ? 1 : 0));
+    etaVal = eta;
+    const lsSpeed = document.getElementById('ls-speed');
+    const lsEta   = document.getElementById('ls-eta');
+    const lsStu   = document.getElementById('ls-stu');
+    if (lsSpeed) lsSpeed.textContent = speed;
+    if (lsEta)   lsEta.textContent   = etaVal;
+    if (lsStu)   lsStu.textContent   = stu;
+    ['p-eta','p-eta2','p-eta3'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = id === 'p-eta' ? etaVal+' min' : etaVal;
+    });
+  }, 8000);
+});
+</script>
+</body>
+</html>
